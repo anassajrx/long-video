@@ -11,3 +11,7 @@ voice/*.json
 studio/render.log
 edit/cut.log
 __pycache__/
+agi/*.mp4
+agi/*.wav
+agi/models/
+agi/*.log
