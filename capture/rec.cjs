@@ -1,0 +1,21 @@
+const { chromium } = require('playwright');
+(async () => { const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, recordVideo: { dir: 'vid', size: { width: 1920, height: 1080 } } });
+  await ctx.addInitScript(() => { addEventListener('DOMContentLoaded', () => { const c = document.createElement('div'); c.id='fakecur';
+    c.style.cssText='position:fixed;left:0;top:0;width:22px;height:22px;z-index:99999;pointer-events:none;transform:translate(-3px,-2px)';
+    c.innerHTML='<svg width="22" height="26" viewBox="0 0 22 26"><path d="M2 2 L2 20 L7 15 L11 24 L14 22.5 L10 14 L17 14 Z" fill="#111" stroke="#fff" stroke-width="1.6"/></svg>';
+    document.body.appendChild(c); addEventListener('mousemove', e => { c.style.left = e.clientX + 'px'; c.style.top = e.clientY + 'px'; }, true);
+    addEventListener('mousedown', () => { c.animate([{ transform: 'translate(-3px,-2px) scale(1)' }, { transform: 'translate(-3px,-2px) scale(.8)' }, { transform: 'translate(-3px,-2px) scale(1)' }], 250); }, true); }); });
+  const p = await ctx.newPage(); const t0 = Date.now(); const mark = []; const M = n => mark.push([n, (Date.now() - t0) / 1000]);
+  await p.goto('https://sapvibecode.vercel.app/', { waitUntil: 'networkidle' }); await p.mouse.move(960, 700); M('empty');
+  await p.waitForTimeout(1500);
+  const glide = async (sel, steps = 25) => { const bx = await p.locator(sel).first().boundingBox(); await p.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2, { steps }); await p.waitForTimeout(250); await p.mouse.down(); await p.mouse.up(); };
+  await glide('#emptyDemo'); M('loaded'); await p.waitForTimeout(2500);
+  await glide('#animBtn'); M('animate'); await p.waitForTimeout(5000);
+  const nodes = await p.$$eval('g.node', els => els.map(e => [e.getAttribute('data-id'), e.getAttribute('class')]));
+  console.log(nodes.slice(0, 30).map(n => n.join(' ')).join('\n'));
+  const pick = nodes.filter(n => /groovy|router|mapping|request|content/i.test(n[1])).slice(0, 4);
+  for (const [id] of pick) { await glide(`g.node[data-id="${id}"]`, 20); M('click ' + id); await p.waitForTimeout(2600); }
+  await glide('#zoomIn'); await p.waitForTimeout(500); await glide('#zoomIn', 5); M('zoom'); await p.waitForTimeout(1500);
+  await glide('#fitBtn'); M('fit'); await p.waitForTimeout(2000);
+  await ctx.close(); await b.close(); require('fs').writeFileSync('marks.json', JSON.stringify(mark)); console.log(mark); })();
