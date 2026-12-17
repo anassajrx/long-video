@@ -41,13 +41,20 @@ jobs:
           restore-keys: segs-
       - name: setup (raw, deps, app capture, segments)
         run: bash ci/setup.sh
+      - name: storyboards
+        env: { NAME: '${{ inputs.name }}', RNAME: '${{ inputs.reelname }}' }
+        run: |
+          STORYBOARD_ONLY=1 bash ci/long.sh
+          STORYBOARD_ONLY=1 NAME="$RNAME" bash ci/reel.sh
+          mkdir -p /tmp/sb && cp out/*storyboard.jpg /tmp/sb/ && cd /tmp/sb && git init -q -b sb . && git add -A && git -c user.name=render-bot -c user.email=render-bot@users.noreply.github.com commit -qm "storyboards ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sb:renders-${{ github.run_id }}-sb
       - name: long video
-        if: inputs.job == 'long' || inputs.job == 'all' || inputs.job == 'storyboard'
-        env: { NAME: '${{ inputs.name }}', STORYBOARD_ONLY: "${{ inputs.job == 'storyboard' && '1' || '0' }}" }
+        if: inputs.job == 'long' || inputs.job == 'all'
+        env: { NAME: '${{ inputs.name }}' }
         run: bash ci/long.sh
       - name: reel
-        if: inputs.job == 'reel' || inputs.job == 'all' || inputs.job == 'storyboard'
-        env: { NAME: '${{ inputs.reelname }}', STORYBOARD_ONLY: "${{ inputs.job == 'storyboard' && '1' || '0' }}" }
+        if: inputs.job == 'reel' || inputs.job == 'all'
+        env: { NAME: '${{ inputs.reelname }}' }
         run: bash ci/reel.sh
       - name: publish to renders branch
         if: always()
