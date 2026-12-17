@@ -1,0 +1,50 @@
+[
+ {
+  "kind": "scene",
+  "id": "hook",
+  "t0": 0,
+  "d": 7.97
+ },
+ {
+  "kind": "scene",
+  "id": "problem",
+  "t0": 7.97,
+  "d": 8.71
+ },
+ {
+  "kind": "scene",
+  "id": "idea",
+  "t0": 16.68,
+  "d": 5.77
+ },
+ {
+  "kind": "seg",
+  "id": "tests",
+  "t0": 22.45,
+  "d": 3.933
+ },
+ {
+  "kind": "seg",
+  "id": "deploy",
+  "t0": 26.383,
+  "d": 2.833
+ },
+ {
+  "kind": "seg",
+  "id": "demoR",
+  "t0": 29.217,
+  "d": 8.867
+ },
+ {
+  "kind": "scene",
+  "id": "privacy",
+  "t0": 38.083,
+  "d": 4.57
+ },
+ {
+  "kind": "scene",
+  "id": "cta",
+  "t0": 42.653,
+  "d": 5
+ }
+]

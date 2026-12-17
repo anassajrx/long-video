@@ -3,14 +3,15 @@
 // node film2.mjs out.mp4           → silent 1920x1080 video (NF=frames to limit)
 // node film2.mjs out --stills=t,t  → PNG stills
 import fs from 'node:fs'; import { spawn, execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
-import { SEG, key, SIDE, TABS, CLAUDE } from '../edit/edl2.mjs'; import { STORY, segFor, VOFILE } from './story.mjs'; import { SCENES } from './scenes.mjs';
+import { SEG, key, SIDE, TABS, CLAUDE } from '../edit/edl2.mjs'; import { STORY, REEL, segFor, VOFILE, REEL_VOFILE } from './story.mjs'; import { SCENES } from './scenes.mjs';
 import { drawScene, sceneEvents, scene, E, X, hand } from './sketch.mjs';
 const require = createRequire(import.meta.url); const { GlobalFonts, createCanvas, ImageData } = require('@napi-rs/canvas');
 const FD = new URL('./node_modules/@fontsource/', import.meta.url).pathname;
 for (const w of [400, 500, 600, 700]) GlobalFonts.registerFromPath(FD + `inter/files/inter-latin-${w}-normal.woff2`, 'Inter');
 for (const w of [400, 600]) GlobalFonts.registerFromPath(FD + `jetbrains-mono/files/jetbrains-mono-latin-${w}-normal.woff2`, 'Mono');
 for (const w of [400, 700]) GlobalFonts.registerFromPath(FD + `kalam/files/kalam-latin-${w}-normal.woff2`, 'Hand');
-const V2 = new URL(process.env.OUTDIR ?? './v2/', import.meta.url).pathname; fs.mkdirSync(V2, { recursive: true });
+const ISREEL = process.env.REEL === '1', SEQ = ISREEL ? REEL : STORY, VOF = ISREEL ? REEL_VOFILE : VOFILE, LIST = ISREEL ? '../edit/segs/listR.txt' : '../edit/segs/list2.txt';
+const V2 = new URL(process.env.OUTDIR ?? (ISREEL ? './v2reel/' : './v2/'), import.meta.url).pathname; fs.mkdirSync(V2, { recursive: true });
 const W = 1920, H = 1080, FPS = 30, SW = 1920, SH = 1078;
 const C = { ink: '#1F1E1B', mute: '#77736A', line: '#DDD6C8', acc: '#D97757', card: '#FFFFFF' };
 const WIN = { x: 190, y: 92, w: 1540, h: 866 };
@@ -26,16 +27,18 @@ function chapterScene(ch) { const [num, name] = ch.split(' · '); const w = name
 const endScene = scene(4.2, [E.text(.1, 'try it yourself', 960, 360, 44, { col: X.grey }), E.text(.5, 'sapvibecode.vercel.app', 960, 470, 104, { col: X.blue, d: .8 }),
   E.line(1.3, [[540, 545], [1380, 540]], { stroke: X.orange, sw: 5 }), E.text(1.8, 'built with Claude Code  ·  31 min of recording → 5 min', 960, 640, 36, { col: X.grey }), E.stick(2.3, 1620, 900, .8, { pose: 'wave' })]);
 let frameBase = 0, prev = null, chap = ''; const segOrder = [];
-for (const b of STORY) {
+for (const b of SEQ) {
   let it; const vlen = b.vo ? b.vo[1] - b.vo[0] : 0;
   const at = b.at ?? (b.seg ? .15 : b.ch ? .3 : .2);
   if (b.scene || b.ch || b.end) { const base = b.scene ? SCENES[b.scene] : b.ch ? chapterScene(b.ch) : endScene; const sc = { ...base, d: Math.max(base.d, at + vlen + .35) };
-    if (b.ch) chap = b.ch; it = push({ kind: 'scene', d: sc.d, sc, id: b.scene ?? (b.ch ? 'ch' : 'end') }); ev.push({ t: it.t0, type: b.end ? 'rise' : 'whoosh' }, ...sceneEvents(sc, it.t0)); }
+    if (b.fit) { sc.d = at + vlen + .35; sc.speed = base.d / sc.d; }
+    if (b.ch) chap = b.ch; it = push({ kind: 'scene', d: sc.d, sc, id: b.scene ?? (b.ch ? 'ch' : 'end') }); ev.push({ t: it.t0, type: b.end ? 'rise' : 'whoosh' }, ...sceneEvents(base, 0).filter(e => e.t / (sc.speed ?? 1) < sc.d).map(e => ({ ...e, t: it.t0 + e.t / (sc.speed ?? 1) }))); }
   else { const s = segFor(b); const n = s.cap ? 954 : Math.round((s.b - s.a) / s.sp * FPS);
     it = push({ kind: 'seg', d: n / FPS, s, id: b.seg, n, f0: frameBase, chap, fromZ: prev?.kind === 'seg' ? prev.s.z : null, fromA: prev?.s?.a });
     ev.push({ t: it.t0 + .12, type: 'pop' }); frameBase += n; segOrder.push(key(s)); }
   if (b.vo) VO.push({ from: b.vo[0], to: b.vo[1], t: it.t0 + at });
   if (b.react) REACT.push([it.t0 + b.react[0], b.react[1]]);
+  it.head = b.head;
   prev = it;
 }
 export const DURATION = T;
@@ -60,7 +63,7 @@ function pill(x, y, w, h) { const p = Math.max(5, h * .35); x -= p; y -= p * .7;
   const tw = Math.max(2, Math.round(w / 9)), th = Math.max(2, Math.round(h / 9)); tg.imageSmoothingEnabled = true; tg.clearRect(0, 0, 400, 400); tg.drawImage(src, x, y, w, h, 0, 0, tw, th);
   sg.save(); sg.beginPath(); sg.roundRect(x, y, w, h, Math.min(h / 2, 18)); sg.clip(); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(tiny, 0, 0, tw, th, x, y, w, h); sg.restore(); }
 function blurBoxes(it, fi0) { const s = it.s, L = []; const fi = fi0 * s.sp / (s.sp0 ?? s.sp); const F = FACE(s.a), fx0 = F.x - F.r - 6, fx1 = F.x + F.r + 6, fy0 = F.y - F.r - 6, fy1 = F.y + F.r + 6;
-  if (!s.cap) L.push(TABS); if (CLAUDE.has(it.id) || (it.id === 'repo' && fi >= 262)) L.push(SIDE);
+  if (!s.cap && !s.capsub) L.push(TABS); if (CLAUDE.has(it.id) || (it.id === 'repo' && fi >= 262)) L.push(SIDE);
   for (const b of s.blur ?? []) if (b.length < 6 || (fi >= b[4] && fi < b[5])) L.push(b);
   const P = []; for (const [x, y, w, h] of L) P.push(...textLines(Math.round(x * SW), Math.round(y * SH), Math.round(w * SW), Math.round(h * SH)));
   for (let [x, y, w, h] of P) { if (y < fy1 && y + h > fy0 && x + w > fx0 && x < fx1) { if (x < fx0 - 10) w = fx0 - 10 - x; else continue; } pill(x, y, w, h); } }
@@ -117,17 +120,48 @@ function highlight(g, hi, z, k) { if (!hi || k <= 0) return; const [zx, zy, zw, 
 const itemAt = t => items.find(x => t >= x.t0 && t < x.t1) ?? items[items.length - 1];
 function draw(g, t) {
   const it = itemAt(t), lt = t - it.t0;
-  if (it.kind === 'scene') { drawScene(g, it.sc, lt, paper); return; }
+  if (it.kind === 'scene') { drawScene(g, it.sc, lt * (it.sc.speed ?? 1), paper); return; }
   g.drawImage(paper, 0, 0);
   const s = it.s, fi = Math.min(it.n - 1, Math.floor(lt * FPS)); blurBoxes(it, fi);
   const srcT = s.a + lt * s.sp, face = FACE(s.a); let z = adjustZ(fitZ(s.z), face);
   if (it.fromZ) { const f = adjustZ(fitZ(it.fromZ), FACE(it.fromA)), e = ease(clamp(lt / .7)); z = z.map((v, j) => lerp(f[j], v, e)); }
   const p = .035 * ease(clamp(lt / it.d)); z = [z[0] + z[2] * p / 2, z[1] + z[3] * p / 2, z[2] * (1 - p), z[3] * (1 - p)];
   const ent = it.fromZ ? 1 : out(clamp(lt / .45));
-  topBar(g, it.chap, s.cap ? null : srcT); windowFrame(g, z, ent, lerp(.94, 1, ent)); highlight(g, s.hi, z, (lt - .5) / .6);
+  topBar(g, it.chap, s.cap || s.capsub ? null : srcT); windowFrame(g, z, ent, lerp(.94, 1, ent)); highlight(g, s.hi, z, (lt - .5) / .6);
   if (s.clock) badge(g, `${s.sp}× timelapse  ·  ${Math.floor((s.b - s.a) / 60)}:${String(Math.round((s.b - s.a) % 60)).padStart(2, '0')} of waiting skipped`, lt / .3);
-  faceBubble(g, t, z, face, lt); label(g, s.lab, lt / .35);
+  if (!ISREEL) faceBubble(g, t, z, face, lt); label(g, s.lab, lt / .35);
 }
+
+// ---------- 9:16 reel layout ----------
+const OW = ISREEL ? 1080 : W, OH = ISREEL ? 1920 : H;
+const vc = createCanvas(OW, OH), vg = vc.getContext('2d');
+const paperV = createCanvas(1080, 1920); { const q = paperV.getContext('2d'); q.fillStyle = '#FBFAF6'; q.fillRect(0, 0, 1080, 1920); q.fillStyle = 'rgba(0,0,0,.07)'; for (let x = 20; x < 1080; x += 40) for (let y = 20; y < 1920; y += 40) { q.beginPath(); q.arc(x, y, 1.6, 0, 7); q.fill(); } }
+function wrap(q, s, maxW) { const words = s.split(' '), L = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (q.measureText(t).width > maxW && cur) { L.push(cur); cur = w; } else cur = t; } if (cur) L.push(cur); return L; }
+const PANEL = { sx: 50, sy: 36, sw: 1820, sh: 1030, x: 20, y: 600, w: 1040 }; PANEL.h = Math.round(PANEL.w * PANEL.sh / PANEL.sw);
+function compose(t) { if (!ISREEL) return c; const it = itemAt(t), lt = t - it.t0;
+  vg.drawImage(paperV, 0, 0);
+  vg.fillStyle = C.acc; vg.beginPath(); vg.arc(400, 240, 8, 0, 7); vg.fill(); text(vg, 'SAP vibe coded', 420, 241, '600 30px Inter', C.mute);
+  if (it.head) { const k = out(clamp(lt / .35)); vg.save(); vg.globalAlpha = k; vg.font = '700 78px Hand'; const L = wrap(vg, it.head, 960).slice(0, 3); const y0 = 440 - (L.length - 1) * 46 + (1 - k) * 24;
+    L.forEach((l, i) => text(vg, l, 540, y0 + i * 92, '700 78px Hand', i === L.length - 1 && /CPI|30 min|live|zip|browser|bug/.test(l) ? C.acc : C.ink, 'center')); vg.restore(); }
+  const P = PANEL; vg.save(); vg.shadowColor = 'rgba(60,40,20,.20)'; vg.shadowBlur = 40; vg.shadowOffsetY = 14; rr(vg, P.x, P.y, P.w, P.h, 26); vg.fillStyle = '#FBFAF6'; vg.fill(); vg.restore();
+  vg.save(); rr(vg, P.x, P.y, P.w, P.h, 26); vg.clip(); vg.drawImage(c, P.sx, P.sy, P.sw, P.sh, P.x, P.y, P.w, P.h); vg.restore();
+  rr(vg, P.x, P.y, P.w, P.h, 26); vg.strokeStyle = 'rgba(0,0,0,.10)'; vg.lineWidth = 2; vg.stroke();
+  bigFace(t);
+  const by = 170; rr(vg, 140, by, 800, 10, 5); vg.fillStyle = C.line; vg.fill(); rr(vg, 140, by, Math.max(10, 800 * clamp(t / DURATION)), 10, 5); vg.fillStyle = C.acc; vg.fill();
+  return vc; }
+
+// big face bubble under the panel (face clip cut from the recording, ring follows the voice)
+const FR = 300, FFS = FR * FR * 4, faceC = createCanvas(FR, FR), fcg = faceC.getContext('2d'); let faceFd = null, faceN = 0; const fbuf2 = Buffer.alloc(FFS);
+if (ISREEL && fs.existsSync(V2 + 'face.rgba')) { faceFd = fs.openSync(V2 + 'face.rgba', 'r'); faceN = Math.floor(fs.statSync(V2 + 'face.rgba').size / FFS); }
+function bigFace(t) { const cx = 540, cy = 1420, e = ENV[Math.min(ENV.length - 1, Math.round(t * 30))] ?? 0;
+  let rk = 0, rs = null; for (const [rt, st] of REACT) { const d = t - rt; if (d > -.1 && d < 2.6) { rk = Math.max(rk, d < .35 ? back(clamp(d / .35)) : d > 2.1 ? 1 - ease(clamp((d - 2.1) / .5)) : 1); rs = st; } }
+  const enter = out(clamp(t / .5)), R = 150 * (1 + .012 * Math.sin(t * 2.1) + .025 * e + .12 * rk) * lerp(.7, 1, enter), x = cx + Math.sin(t * 1.3) * 2, y = cy + Math.cos(t * 1.7) * 2;
+  vg.save(); vg.globalAlpha = enter; vg.shadowColor = 'rgba(40,25,10,.28)'; vg.shadowBlur = 36; vg.shadowOffsetY = 12; vg.beginPath(); vg.arc(x, y, R + 8, 0, 7); vg.fillStyle = '#FFF'; vg.fill(); vg.restore();
+  if (faceFd != null && faceN) { fs.readSync(faceFd, fbuf2, 0, FFS, (Math.floor(t * 30) % faceN) * FFS); fcg.putImageData(new ImageData(new Uint8ClampedArray(fbuf2.buffer, fbuf2.byteOffset, FFS), FR, FR), 0, 0);
+    vg.save(); vg.globalAlpha = enter; vg.beginPath(); vg.arc(x, y, R, 0, 7); vg.clip(); vg.drawImage(faceC, 8, 8, FR - 16, FR - 16, x - R, y - R, R * 2, R * 2); vg.restore(); }
+  const rw = 4 + 10 * e; vg.save(); vg.strokeStyle = C.acc; vg.globalAlpha = enter * (.4 + .6 * clamp(e * 1.5 + rk)); vg.lineWidth = rw; vg.shadowColor = 'rgba(217,119,87,.6)'; vg.shadowBlur = 18 * e; vg.beginPath(); vg.arc(x, y, R + 8 + rw / 2, 0, 7); vg.stroke(); vg.restore();
+  if (rs && rk > 0) { vg.save(); vg.globalAlpha = clamp(rk * 1.5); vg.font = '700 44px Hand'; const tw = vg.measureText(rs).width, pw = tw + 56, ph = 72; vg.translate(x + R * .55 + pw / 2, y - R * .7); vg.rotate(-.07); vg.scale(lerp(.6, 1, rk), lerp(.6, 1, rk));
+    vg.shadowColor = 'rgba(40,25,10,.2)'; vg.shadowBlur = 14; vg.shadowOffsetY = 5; rr(vg, -pw / 2, -ph / 2, pw, ph, 16); vg.fillStyle = C.acc; vg.fill(); vg.shadowColor = 'transparent'; text(vg, rs, 0, 2, '700 44px Hand', '#FFF', 'center'); vg.restore(); } }
 
 // ---------- main ----------
 const arg = process.argv[2];
@@ -135,13 +169,13 @@ if (arg === '--prep') {
   fs.writeFileSync(V2 + 'timeline.json', JSON.stringify(items.map(i => ({ kind: i.kind, id: i.id, t0: +i.t0.toFixed(3), d: +i.d.toFixed(3) })), null, 1));
   fs.writeFileSync(V2 + 'events.json', JSON.stringify(ev.sort((a, b) => a.t - b.t)));
   const fc = VO.map((v, i) => `[0:a]atrim=${v.from}:${v.to},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st=${(v.to - v.from - .05).toFixed(3)}:d=0.05,adelay=${Math.round(v.t * 1000)}:all=1[v${i}]`).join(';') + ';' + VO.map((_, i) => `[v${i}]`).join('') + `amix=inputs=${VO.length}:normalize=0,apad=whole_dur=${T.toFixed(3)},atrim=0:${T.toFixed(3)}[o]`;
-  const vof = new URL(VOFILE, import.meta.url).pathname;
+  const vof = new URL(VOF, import.meta.url).pathname;
   if (fs.existsSync(vof)) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', vof, '-filter_complex', fc, '-map', '[o]', '-ar', '48000', '-ac', '2', V2 + 'vo.wav']);
   else { console.log('NO VOICE FILE', vof, '- silent placeholder'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `anullsrc=r=48000:cl=stereo`, '-t', T.toFixed(3), V2 + 'vo.wav']); }
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', V2 + 'vo.wav', '-ac', '1', '-ar', '48000', '-f', 's16le', '-'], { maxBuffer: 1 << 30 });
   const n = raw.length / 2, win = 1600, env = []; let mx = 1e-6; for (let i = 0; i < n / win; i++) { let s = 0; for (let j = 0; j < win && (i * win + j) < n; j++) { const v = raw.readInt16LE((i * win + j) * 2) / 32768; s += v * v; } const r = Math.sqrt(s / win); env.push(r); mx = Math.max(mx, r); }
   let sm = 0; fs.writeFileSync(V2 + 'env.json', JSON.stringify(env.map(r => { sm = Math.max(r / mx * 1.4, sm * .82); return +clamp(sm).toFixed(3); })));
-  fs.writeFileSync('../edit/segs/list2.txt', segOrder.map(k => `file '${k}.mp4'`).join('\n'));
+  fs.writeFileSync(LIST, segOrder.map(k => `file '${k}.mp4'`).join('\n'));
   console.log('duration', T.toFixed(2), 'vo', VO.length, 'events', ev.length); process.exit(0);
 }
 const c = createCanvas(W, H), g = c.getContext('2d'); const FS = SW * SH * 4;
@@ -150,20 +184,20 @@ if (stills.length) {
   for (const t of stills) { const it = itemAt(t);
     if (it.kind === 'seg') { const lfr = Math.min(it.n - 1, Math.floor((t - it.t0) * FPS)); const buf = execFileSync('ffmpeg', ['-v', 'error', '-i', `../edit/segs/${key(it.s)}.mp4`, '-vf', `select=eq(n\\,${lfr})`, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: FS * 2 });
       sg.putImageData(new ImageData(new Uint8ClampedArray(buf.buffer, buf.byteOffset, FS), SW, SH), 0, 0); for (let k = 0; k < 12; k++) draw(g, t - (11 - k) / FPS); }
-    draw(g, t); fs.writeFileSync(`${arg}-${t}.png`, await c.encode('png')); console.log('still', t, it.id); }
+    draw(g, t); fs.writeFileSync(`${arg}-${t}.png`, await compose(t).encode('png')); console.log('still', t, it.id); }
   process.exit(0);
 }
-const dec = spawn('ffmpeg', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', '../edit/segs/list2.txt', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
+const dec = spawn('ffmpeg', ['-v', 'error', '-f', 'concat', '-safe', '0', '-i', LIST, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
 let srcFrame = -1; const chunks = []; let have = 0, wake = null, ended = false; const fbuf = Buffer.allocUnsafe(FS);
 dec.stdout.on('data', d => { chunks.push(d); have += d.length; if (have > FS * 3) dec.stdout.pause(); if (wake) { const w = wake; wake = null; w(); } });
 dec.stdout.on('end', () => { ended = true; if (wake) wake(); });
 async function readFrame() { while (have < FS) { if (ended) throw new Error('decoder ended at ' + srcFrame); await new Promise(r => wake = r); }
   let off = 0; while (off < FS) { const ch = chunks[0], n = Math.min(ch.length, FS - off); ch.copy(fbuf, off, 0, n); off += n; if (n === ch.length) chunks.shift(); else chunks[0] = ch.subarray(n); }
   have -= FS; if (have < FS * 2) dec.stdout.resume(); return fbuf; }
-const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${W}x${H}`, '-r', '30', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', arg], { stdio: ['pipe', 'inherit', 'inherit'] });
+const enc = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${OW}x${OH}`, '-r', '30', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', arg], { stdio: ['pipe', 'inherit', 'inherit'] });
 const N = process.env.NF ? +process.env.NF : Math.round(DURATION * FPS), t0 = Date.now();
 for (let i = 0; i < N; i++) { const t = i / FPS, it = itemAt(t);
   if (it.kind === 'seg') { const fr = it.f0 + Math.min(it.n - 1, Math.floor((t - it.t0) * FPS)); while (srcFrame < fr) { const b = await readFrame(); srcFrame++; if (srcFrame === fr) sg.putImageData(new ImageData(new Uint8ClampedArray(b.buffer, b.byteOffset, FS), SW, SH), 0, 0); } }
-  draw(g, t); if (!enc.stdin.write(c.data())) await new Promise(r => enc.stdin.once('drain', r));
+  draw(g, t); if (!enc.stdin.write(compose(t).data())) await new Promise(r => enc.stdin.once('drain', r));
   if (i % 900 === 0) console.log(`frame ${i}/${N} ${((Date.now() - t0) / 1000).toFixed(0)}s`); }
 enc.stdin.end(); await new Promise(r => enc.on('close', r)); dec.kill(); console.log('done', arg, DURATION.toFixed(2), ((Date.now() - t0) / 1000).toFixed(0) + 's');

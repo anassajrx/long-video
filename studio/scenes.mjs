@@ -1,6 +1,13 @@
 import { E, X, scene } from './sketch.mjs';
 const { box, ell, diamond, arrow, text, strike, check, doc, stick, clock, flow, bug, pop, line } = E;
 export const SCENES = {
+ cta: scene(5.0, [
+   text(.1, 'want the full build, step by step?', 960, 250, 56, { col: X.grey }),
+   box(.5, 560, 340, 800, 250, { fill: X.fOrange, label: 'comment  CPI', size: 110, lc: X.orange }),
+   arrow(1.4, [[960, 610], [960, 760]], { stroke: X.orange }),
+   text(1.9, 'and I send you the full video on YouTube', 960, 830, 50, { col: X.blue }),
+   stick(2.3, 1640, 900, .75, { pose: 'point' }),
+ ], { cam: [[0, 960, 520, 1.06], [5, 960, 540, 1]] }),
  power: scene(8.0, [
    box(.1, 200, 420, 330, 170, { fill: X.fGrey, label: 'empty repo', size: 44 }),
    arrow(.8, [[550, 505], [840, 505]], { label: 'Claude Code', lc: X.orange, size: 32 }),

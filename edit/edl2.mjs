@@ -22,10 +22,12 @@ export const SEG = {
  deploy: {a:1624,b:1648,sp:2,  lab:'Deploying… live in 3 seconds', z:FULL},
  live:   {a:1656,b:1664,sp:1,  lab:'sapvibecode.vercel.app', z:APP},
  demo:   {a:1664,b:1695.9,sp:1,  cap:true, lab:'Load demo → Animate → click any step', z:APP},
+ // reel: part of the clean capture (a,b in raw-recording time; capture starts at 1664)
+ demoR:  {a:1667,b:1684,sp:1,  capsub:true, lab:'Drop the zip → the whole interface', z:APP},
  safe:   {a:1805,b:1850,sp:3,  lab:'"Data stays in the browser, isn\'t it?"', z:CHAT},
  saved:  {a:1850,b:1866,sp:2,  lab:'No network calls · nothing saved', z:CHAT},
 };
 // blur boxes: [x,y,w,h, fromFrame, toFrame] in source fractions; SIDE (Claude sidebar) and TABS (browser tab titles) added for every Claude screen
 export const SIDE=[0,.07,.158,.93], TABS=[.0,0,.75,.036];
 export const CLAUDE=new Set(['cchome','p1','ideas','pick','p2','rprompt','rsect','paste','result','writes','first','tests','main','vercelA','safe','saved','proj','tocc']);
-export const key = s => s.cap ? 'cap_demo' : `k${s.a}_${s.b}_${s.sp}`.replace(/\./g, 'p');
+export const key = s => s.cap ? 'cap_demo' : `${s.capsub ? 'cs' : 'k'}${s.a}_${s.b}_${s.sp}`.replace(/\./g, 'p');

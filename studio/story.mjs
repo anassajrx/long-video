@@ -30,5 +30,17 @@ export const STORY = [
  { scene: 'outro', vo: [248.90, 256.68] },
  { end: true },
 ];
+// 9:16 reel (voice/vo2b.mp3, 43.8 s). fit: squeeze a scene's own animation into its narration line. head: big line on top of the reel.
+export const REEL_VOFILE = '../voice/vo2b.mp3';
+export const REEL = [
+ { scene: 'hook', vo: [0.00, 7.52], at: .1, fit: true, head: 'I asked Claude Code to build an SAP app in under 30 min' },
+ { scene: 'problem', vo: [7.52, 15.68], fit: true, head: 'Every SAP CPI consultant knows this pain' },
+ { scene: 'idea', vo: [15.68, 20.90], fit: true, head: 'No AI. It reads the iFlow and draws it like CPI' },
+ { seg: 'tests', vo: [20.90, 24.34], head: 'It built it, tested it and fixed its own bug' },
+ { seg: 'deploy', vo: [24.34, 26.68], react: [1.2, "it's live"], head: 'Push → Vercel → live' },
+ { seg: 'demoR', vo: [26.68, 35.02], at: .05, head: 'Drop the zip, see the whole interface' },
+ { scene: 'privacy', vo: [35.02, 39.04], fit: true, head: 'No AI · no backend · your file stays in your browser' },
+ { scene: 'cta', vo: [39.04, 43.40], at: .1, head: 'Want to see every step?' },
+];
 // effective screen segment for a story block: speed re-fitted to the narration line
 export function segFor(b) { const s = SEG[b.seg]; if (s.cap || !b.vo) return s; const len = b.vo[1] - b.vo[0] + .5; const sp = Math.round((s.b - s.a) / len * 100) / 100; return { ...s, sp, sp0: s.sp }; }
