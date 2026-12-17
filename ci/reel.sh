@@ -8,6 +8,7 @@ mkdir -p v2reel
 ffmpeg -v error -y -ss 1700 -t 50 -i ../src/raw.mp4 -an -vf "fps=30,crop=326:326:1599:749,scale=300:300" -f rawvideo -pix_fmt rgba v2reel/face.rgba
 node film2.mjs --prep
 python3 ../ci/storyboard.py "$PWD" "$PWD/v2reel" film2.mjs "$ROOT/out/$NAME-storyboard.jpg"
+[ "${STORYBOARD_ONLY:-0}" = 1 ] && exit 0
 node film2.mjs v2reel/video.mp4
 DUR=$(python3 -c "import json;t=json.load(open('v2reel/timeline.json'))[-1];print(round(t['t0']+t['d'],3))")
 node music.mjs $DUR v2reel/music.wav && node sfx.mjs v2reel/events.json $DUR v2reel/sfx.wav

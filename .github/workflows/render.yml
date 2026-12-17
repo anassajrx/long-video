@@ -40,8 +40,8 @@ jobs:
         env: { NAME: '${{ inputs.name }}', STORYBOARD_ONLY: "${{ inputs.job == 'storyboard' && '1' || '0' }}" }
         run: bash ci/long.sh
       - name: reel
-        if: inputs.job == 'reel' || inputs.job == 'all'
-        env: { NAME: '${{ inputs.reelname }}' }
+        if: inputs.job == 'reel' || inputs.job == 'all' || inputs.job == 'storyboard'
+        env: { NAME: '${{ inputs.reelname }}', STORYBOARD_ONLY: "${{ inputs.job == 'storyboard' && '1' || '0' }}" }
         run: bash ci/reel.sh
       - name: publish to renders branch
         if: always()

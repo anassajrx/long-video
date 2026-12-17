@@ -4,7 +4,7 @@
 // node film2.mjs out --stills=t,t  → PNG stills
 import fs from 'node:fs'; import { spawn, execFileSync } from 'node:child_process'; import { createRequire } from 'node:module';
 import { SEG, key, SIDE, TABS, CLAUDE } from '../edit/edl2.mjs'; import { STORY, REEL, segFor, VOFILE, REEL_VOFILE } from './story.mjs'; import { SCENES } from './scenes.mjs';
-import { drawScene, sceneEvents, scene, E, X, hand } from './sketch.mjs';
+import { drawScene, sceneEvents, scene, E, X, hand } from './sketch.mjs'; import { presenter } from './presenter.mjs';
 const require = createRequire(import.meta.url); const { GlobalFonts, createCanvas, ImageData } = require('@napi-rs/canvas');
 const FD = new URL('./node_modules/@fontsource/', import.meta.url).pathname;
 for (const w of [400, 500, 600, 700]) GlobalFonts.registerFromPath(FD + `inter/files/inter-latin-${w}-normal.woff2`, 'Inter');
@@ -26,6 +26,7 @@ function chapterScene(ch) { const [num, name] = ch.split(' · '); const w = name
   return scene(2.2, [E.text(.05, num.padStart(2, '0'), 960, 380, 120, { col: X.orange, d: .3 }), E.text(.3, name, 960, 530, 100, { d: .6 }), E.line(.8, [[960 - w / 2, 615], [960 + w / 2, 612]], { stroke: X.orange, sw: 5, d: .5 })], { cam: [[0, 960, 500, 1.04], [2.2, 960, 500, 1]] }); }
 const endScene = scene(4.2, [E.text(.1, 'try it yourself', 960, 360, 44, { col: X.grey }), E.text(.5, 'sapvibecode.vercel.app', 960, 470, 104, { col: X.blue, d: .8 }),
   E.line(1.3, [[540, 545], [1380, 540]], { stroke: X.orange, sw: 5 }), E.text(1.8, 'built with Claude Code  ·  31 min of recording → 5 min', 960, 640, 36, { col: X.grey }), E.stick(2.3, 1620, 900, .8, { pose: 'wave' })]);
+const zoomAtEnd = s => s.zk ? s.zk[s.zk.length - 1][1] : s.z;
 let frameBase = 0, prev = null, chap = ''; const segOrder = [];
 for (const b of SEQ) {
   let it; const vlen = b.vo ? b.vo[1] - b.vo[0] : 0;
@@ -34,7 +35,7 @@ for (const b of SEQ) {
     if (b.fit) { sc.d = at + vlen + .35; sc.speed = base.d / sc.d; }
     if (b.ch) chap = b.ch; it = push({ kind: 'scene', d: sc.d, sc, id: b.scene ?? (b.ch ? 'ch' : 'end') }); ev.push({ t: it.t0, type: b.end ? 'rise' : 'whoosh' }, ...sceneEvents(base, 0).filter(e => e.t / (sc.speed ?? 1) < sc.d).map(e => ({ ...e, t: it.t0 + e.t / (sc.speed ?? 1) }))); }
   else { const s = segFor(b); const n = s.cap ? 954 : Math.round((s.b - s.a) / s.sp * FPS);
-    it = push({ kind: 'seg', d: n / FPS, s, id: b.seg, n, f0: frameBase, chap, fromZ: prev?.kind === 'seg' ? prev.s.z : null, fromA: prev?.s?.a });
+    it = push({ kind: 'seg', d: n / FPS, s, id: b.seg, n, f0: frameBase, chap, fromZ: prev?.kind === 'seg' ? zoomAtEnd(prev.s) : null, fromA: prev?.s?.a, run0: prev?.kind === 'seg' ? prev.run0 : T });
     ev.push({ t: it.t0 + .12, type: 'pop' }); frameBase += n; segOrder.push(key(s)); }
   if (b.vo) VO.push({ from: b.vo[0], to: b.vo[1], t: it.t0 + at });
   if (b.react) REACT.push([it.t0 + b.react[0], b.react[1]]);
@@ -116,20 +117,36 @@ function windowFrame(g, z, alpha, scale) { const [zx, zy, zw, zh] = z; g.save();
 function highlight(g, hi, z, k) { if (!hi || k <= 0) return; const [zx, zy, zw, zh] = z; const sx = WIN.w / zw, sy = WIN.h / zh; const x = WIN.x + (hi[0] - zx) * sx, y = WIN.y + (hi[1] - zy) * sy, w = hi[2] * sx, h = hi[3] * sy; g.save();
   g.fillStyle = `rgba(217,119,87,${.10 * clamp(k)})`; rr(g, x - 10, y - 8, w + 20, h + 16, 12); g.fill(); g.strokeStyle = C.acc; g.lineWidth = 4; g.setLineDash([2000]); g.lineDashOffset = 2000 * (1 - out(clamp(k))); g.stroke(); g.restore(); }
 
+// hide the face circle baked into the screen recording: fill it with the colour around it
+function patchFace(s) { const F = s.cap || s.capsub ? { x: 1759, y: 909, r: 163 } : FACE(s.a); const R0 = F.r + 10, n = 72, cols = [];
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.round(F.x + Math.cos(a) * R0), y = Math.round(F.y + Math.sin(a) * R0); if (x < 0 || y < 0 || x >= SW || y >= SH) continue; const d = sg.getImageData(x, y, 1, 1).data; cols.push([d[0], d[1], d[2]]); }
+  if (!cols.length) return; const med = k => cols.map(c => c[k]).sort((a, b) => a - b)[cols.length >> 1];
+  sg.fillStyle = `rgb(${med(0)},${med(1)},${med(2)})`; sg.beginPath(); sg.arc(F.x, F.y, F.r + 5, 0, 7); sg.fill(); }
+// zoom keyframes: zk = [[rawSecond, [x,y,w,h]], ...] in source fractions, eased between keys
+function zoomAt(s, srcT) { if (!s.zk) return s.z; const K = s.zk; if (srcT <= K[0][0]) return K[0][1]; if (srcT >= K[K.length - 1][0]) return K[K.length - 1][1];
+  for (let i = 0; i < K.length - 1; i++) if (srcT < K[i + 1][0]) { const e = ease(clamp((srcT - K[i][0]) / (K[i + 1][0] - K[i][0]))); return K[i][1].map((v, j) => lerp(v, K[i + 1][1][j], e)); } }
+function reactAt(t) { let rk = 0, rs = null; for (const [rt, st] of REACT) { const d = t - rt; if (d > -.1 && d < 2.6) { rk = Math.max(rk, d < .35 ? back(clamp(d / .35)) : d > 2.1 ? 1 - ease(clamp((d - 2.1) / .5)) : 1); rs = st; } } return [rk, rs]; }
+function sticker(q, x, y, s, rk, size = 34) { if (!s || rk <= 0) return; q.save(); q.globalAlpha = clamp(rk * 1.5); q.font = `700 ${size}px Hand`; const tw = q.measureText(s).width, pw = tw + size * 1.3, ph = size * 1.7;
+  q.translate(x, y); q.rotate(-.07); q.scale(lerp(.6, 1, rk), lerp(.6, 1, rk)); q.shadowColor = 'rgba(40,25,10,.2)'; q.shadowBlur = 14; q.shadowOffsetY = 5; rr(q, -pw / 2, -ph / 2, pw, ph, 16); q.fillStyle = C.acc; q.fill(); q.shadowColor = 'transparent';
+  text(q, s, 0, 2, `700 ${size}px Hand`, '#FFF', 'center'); q.restore(); }
+const envAt = t => ENV[Math.min(ENV.length - 1, Math.round(t * 30))] ?? 0;
+
 // ---------- frame ----------
 const itemAt = t => items.find(x => t >= x.t0 && t < x.t1) ?? items[items.length - 1];
 function draw(g, t) {
   const it = itemAt(t), lt = t - it.t0;
   if (it.kind === 'scene') { drawScene(g, it.sc, lt * (it.sc.speed ?? 1), paper); return; }
   g.drawImage(paper, 0, 0);
-  const s = it.s, fi = Math.min(it.n - 1, Math.floor(lt * FPS)); blurBoxes(it, fi);
-  const srcT = s.a + lt * s.sp, face = FACE(s.a); let z = adjustZ(fitZ(s.z), face);
-  if (it.fromZ) { const f = adjustZ(fitZ(it.fromZ), FACE(it.fromA)), e = ease(clamp(lt / .7)); z = z.map((v, j) => lerp(f[j], v, e)); }
+  const s = it.s, fi = Math.min(it.n - 1, Math.floor(lt * FPS)); blurBoxes(it, fi); patchFace(s);
+  const srcT = s.a + lt * s.sp, face = FACE(s.a); let z = fitZ(zoomAt(s, srcT));
+  if (it.fromZ) { const f = fitZ(it.fromZ), e = ease(clamp(lt / .7)); z = z.map((v, j) => lerp(f[j], v, e)); }
   const p = .035 * ease(clamp(lt / it.d)); z = [z[0] + z[2] * p / 2, z[1] + z[3] * p / 2, z[2] * (1 - p), z[3] * (1 - p)];
   const ent = it.fromZ ? 1 : out(clamp(lt / .45));
   topBar(g, it.chap, s.cap || s.capsub ? null : srcT); windowFrame(g, z, ent, lerp(.94, 1, ent)); highlight(g, s.hi, z, (lt - .5) / .6);
   if (s.clock) badge(g, `${Math.round(s.sp)}× timelapse  ·  ${Math.floor((s.b - s.a) / 60)}:${String(Math.round((s.b - s.a) % 60)).padStart(2, '0')} of waiting skipped`, lt / .3);
-  if (!ISREEL) faceBubble(g, t, z, face, lt); label(g, s.lab, lt / .35);
+  label(g, s.lab, lt / .35);
+  if (!ISREEL) { const enter = out(clamp((t - it.run0) / .5)), [rk, rs] = reactAt(t); const h = presenter(g, 1800, 1072, .72, { t, e: envAt(t), point: clamp(1 - Math.abs(lt - 1.2) / 1.2) * .9 + rk * .5, side: -1, enter });
+    sticker(g, h.headX - 150, h.headY - 90, rs, rk); }
 }
 
 // ---------- 9:16 reel layout ----------
@@ -146,7 +163,8 @@ function compose(t) { if (!ISREEL) return c; const it = itemAt(t), lt = t - it.t
   const P = PANEL; vg.save(); vg.shadowColor = 'rgba(60,40,20,.20)'; vg.shadowBlur = 40; vg.shadowOffsetY = 14; rr(vg, P.x, P.y, P.w, P.h, 26); vg.fillStyle = '#FBFAF6'; vg.fill(); vg.restore();
   vg.save(); rr(vg, P.x, P.y, P.w, P.h, 26); vg.clip(); vg.drawImage(c, P.sx, P.sy, P.sw, P.sh, P.x, P.y, P.w, P.h); vg.restore();
   rr(vg, P.x, P.y, P.w, P.h, 26); vg.strokeStyle = 'rgba(0,0,0,.10)'; vg.lineWidth = 2; vg.stroke();
-  bigFace(t);
+  { const [rk, rs] = reactAt(t), it2 = itemAt(t), lt2 = t - it2.t0; const h = presenter(vg, 540, 1700, 1.0, { t, e: envAt(t), point: (it2.kind === 'seg' ? .9 : .35) * clamp(1 - Math.abs(lt2 - 1.4) / 1.4) + .1, side: -1, enter: out(clamp(t / .5)) });
+    sticker(vg, h.headX + 240, h.headY - 40, rs, rk, 46); }
   const by = 170; rr(vg, 140, by, 800, 10, 5); vg.fillStyle = C.line; vg.fill(); rr(vg, 140, by, Math.max(10, 800 * clamp(t / DURATION)), 10, 5); vg.fillStyle = C.acc; vg.fill();
   return vc; }
 
