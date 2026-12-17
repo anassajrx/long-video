@@ -1,0 +1,53 @@
+name: render
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'storyboard | long | reel | all'
+        default: all
+      name:
+        description: 'output base name for the long video'
+        default: sap-vibe-coded-v3
+      reelname:
+        description: 'output base name for the reel'
+        default: sap-vibe-reel-v1
+permissions:
+  contents: write
+concurrency: { group: render, cancel-in-progress: false }
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core >/dev/null && pip install -q pillow
+      - uses: actions/cache@v4
+        with:
+          path: src/raw.mp4
+          key: raw-1GuUn_U5yaFcVrXR8bOIIaeCvyxjXDdGN
+      - uses: actions/cache@v4
+        with:
+          path: edit/segs
+          key: segs-${{ hashFiles('edit/edl2.mjs', 'studio/story.mjs', 'capture/rec.cjs', 'edit/cut2.mjs') }}
+          restore-keys: segs-
+      - name: setup (raw, deps, app capture, segments)
+        run: bash ci/setup.sh
+      - name: long video
+        if: inputs.job == 'long' || inputs.job == 'all' || inputs.job == 'storyboard'
+        env: { NAME: '${{ inputs.name }}', STORYBOARD_ONLY: "${{ inputs.job == 'storyboard' && '1' || '0' }}" }
+        run: bash ci/long.sh
+      - name: reel
+        if: inputs.job == 'reel' || inputs.job == 'all'
+        env: { NAME: '${{ inputs.reelname }}' }
+        run: bash ci/reel.sh
+      - name: publish to renders branch
+        if: always()
+        run: |
+          cd out && ls -la
+          for f in *.mp4; do [ -e "$f" ] || continue; s=$(stat -c%s "$f"); if [ $s -gt 95000000 ]; then split -b 90m -d "$f" "$f.part"; rm "$f"; fi; done
+          git init -q -b renders . && git add -A && git -c user.name=render-bot -c user.email=render-bot@users.noreply.github.com commit -qm "render ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" renders:renders-${{ github.run_id }}
+          echo "branch renders-${{ github.run_id }}"

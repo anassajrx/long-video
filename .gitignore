@@ -10,3 +10,4 @@ voice/*.json
 !voice/place.json
 studio/render.log
 edit/cut.log
+__pycache__/

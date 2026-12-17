@@ -10,7 +10,7 @@ const FD = new URL('./node_modules/@fontsource/', import.meta.url).pathname;
 for (const w of [400, 500, 600, 700]) GlobalFonts.registerFromPath(FD + `inter/files/inter-latin-${w}-normal.woff2`, 'Inter');
 for (const w of [400, 600]) GlobalFonts.registerFromPath(FD + `jetbrains-mono/files/jetbrains-mono-latin-${w}-normal.woff2`, 'Mono');
 for (const w of [400, 700]) GlobalFonts.registerFromPath(FD + `kalam/files/kalam-latin-${w}-normal.woff2`, 'Hand');
-const V2 = new URL('./v2/', import.meta.url).pathname;
+const V2 = new URL(process.env.OUTDIR ?? './v2/', import.meta.url).pathname; fs.mkdirSync(V2, { recursive: true });
 const W = 1920, H = 1080, FPS = 30, SW = 1920, SH = 1078;
 const C = { ink: '#1F1E1B', mute: '#77736A', line: '#DDD6C8', acc: '#D97757', card: '#FFFFFF' };
 const WIN = { x: 190, y: 92, w: 1540, h: 866 };
@@ -135,9 +135,11 @@ if (arg === '--prep') {
   fs.writeFileSync(V2 + 'timeline.json', JSON.stringify(items.map(i => ({ kind: i.kind, id: i.id, t0: +i.t0.toFixed(3), d: +i.d.toFixed(3) })), null, 1));
   fs.writeFileSync(V2 + 'events.json', JSON.stringify(ev.sort((a, b) => a.t - b.t)));
   const fc = VO.map((v, i) => `[0:a]atrim=${v.from}:${v.to},asetpts=PTS-STARTPTS,afade=t=in:d=0.03,afade=t=out:st=${(v.to - v.from - .05).toFixed(3)}:d=0.05,adelay=${Math.round(v.t * 1000)}:all=1[v${i}]`).join(';') + ';' + VO.map((_, i) => `[v${i}]`).join('') + `amix=inputs=${VO.length}:normalize=0,apad=whole_dur=${T.toFixed(3)},atrim=0:${T.toFixed(3)}[o]`;
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', VOFILE, '-filter_complex', fc, '-map', '[o]', '-ar', '48000', '-ac', '2', V2 + 'vo.wav']);
+  const vof = new URL(VOFILE, import.meta.url).pathname;
+  if (fs.existsSync(vof)) execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', vof, '-filter_complex', fc, '-map', '[o]', '-ar', '48000', '-ac', '2', V2 + 'vo.wav']);
+  else { console.log('NO VOICE FILE', vof, '- silent placeholder'); execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `anullsrc=r=48000:cl=stereo`, '-t', T.toFixed(3), V2 + 'vo.wav']); }
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', V2 + 'vo.wav', '-ac', '1', '-ar', '48000', '-f', 's16le', '-'], { maxBuffer: 1 << 30 });
-  const n = raw.length / 2, win = 1600, env = []; let mx = 0; for (let i = 0; i < n / win; i++) { let s = 0; for (let j = 0; j < win && (i * win + j) < n; j++) { const v = raw.readInt16LE((i * win + j) * 2) / 32768; s += v * v; } const r = Math.sqrt(s / win); env.push(r); mx = Math.max(mx, r); }
+  const n = raw.length / 2, win = 1600, env = []; let mx = 1e-6; for (let i = 0; i < n / win; i++) { let s = 0; for (let j = 0; j < win && (i * win + j) < n; j++) { const v = raw.readInt16LE((i * win + j) * 2) / 32768; s += v * v; } const r = Math.sqrt(s / win); env.push(r); mx = Math.max(mx, r); }
   let sm = 0; fs.writeFileSync(V2 + 'env.json', JSON.stringify(env.map(r => { sm = Math.max(r / mx * 1.4, sm * .82); return +clamp(sm).toFixed(3); })));
   fs.writeFileSync('../edit/segs/list2.txt', segOrder.map(k => `file '${k}.mp4'`).join('\n'));
   console.log('duration', T.toFixed(2), 'vo', VO.length, 'events', ev.length); process.exit(0);
