@@ -1,7 +1,7 @@
 // v2 screen segments (src seconds in raw recording; cap = clean live-app capture). Explainer scenes are placed in story.mjs.
 const FULL=[0,0,1,1], CHAT=[0.11,0.12,0.72,0.86], APP=[0,0,1,1];
 export const SEG = {
- repo:   {a:17,  b:47,  sp:3,  blur:[[0,.2,.76,.8,0,52],[.62,.86,.38,.14,200,266],[0,.07,.158,.93,262,300],[.36,.56,.42,.44,262,300]],  lab:'New GitHub repo: sapvibecode', z:[0.05,0.05,0.8,0.8]},
+ repo:   {a:17,  b:47,  sp:3,  blur:[[0,.2,.76,.8,0,52],[.62,.86,.38,.14,200,266],[0,.07,.158,.93,262,300],[.36,.56,.42,.44,262,300]],  lab:'New GitHub repo: sapvibecode', z:[0.0,0.06,0.76,0.76]},
  cchome: {a:52,  b:72,  sp:2,  blur:[[.36,.56,.42,.44,0,240]],  lab:'Open it in Claude Code', z:FULL},
  p1:     {a:75,  b:168, sp:6,  lab:'Prompt 1: brainstorm SAP CPI tools', z:[0.2,0.3,0.6,0.5]},
  ideas:  {a:207, b:229, sp:2,  lab:'Claude: "Decomposer" + 6 more ideas', z:CHAT},

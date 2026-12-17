@@ -14,3 +14,14 @@ ffmpeg -v error -y -i v2/vo.wav -i v2/music.wav -i v2/sfx.wav -filter_complex "[
 ffmpeg -v error -y -i v2/mix_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 v2/mix.wav
 ffmpeg -v error -y -i v2/video.mp4 -i v2/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest -movflags +faststart "$ROOT/out/$NAME.mp4"
 ls -la "$ROOT/out"
+# privacy check: OCR the final video once per second for private names, plus one full-size still per screen segment
+mkdir -p "$ROOT/out/check"
+VERDIR=/tmp/ver python3 ../blur/verify.py v2/video.mp4 > "$ROOT/out/check/verify-long.txt" 2>&1 || true
+python3 - "$ROOT/out/check" <<'PY'
+import json, subprocess, sys
+for i in json.load(open('v2/timeline.json')):
+    if i['kind'] != 'seg': continue
+    for k in (.2, .7):
+        t = i['t0'] + i['d'] * k
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', f'{t:.2f}', '-i', 'v2/video.mp4', '-frames:v', '1', '-q:v', '3', f"{sys.argv[1]}/{i['id']}-{int(k*10)}.jpg"])
+PY
