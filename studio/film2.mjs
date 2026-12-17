@@ -118,10 +118,10 @@ function highlight(g, hi, z, k) { if (!hi || k <= 0) return; const [zx, zy, zw, 
   g.fillStyle = `rgba(217,119,87,${.10 * clamp(k)})`; rr(g, x - 10, y - 8, w + 20, h + 16, 12); g.fill(); g.strokeStyle = C.acc; g.lineWidth = 4; g.setLineDash([2000]); g.lineDashOffset = 2000 * (1 - out(clamp(k))); g.stroke(); g.restore(); }
 
 // hide the face circle baked into the screen recording: fill it with the colour around it
-function patchFace(s) { const F = s.cap || s.capsub ? { x: 1759, y: 909, r: 163 } : FACE(s.a); const R0 = F.r + 10, n = 72, cols = [];
-  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.round(F.x + Math.cos(a) * R0), y = Math.round(F.y + Math.sin(a) * R0); if (x < 0 || y < 0 || x >= SW || y >= SH) continue; const d = sg.getImageData(x, y, 1, 1).data; cols.push([d[0], d[1], d[2]]); }
-  if (!cols.length) return; const med = k => cols.map(c => c[k]).sort((a, b) => a - b)[cols.length >> 1];
-  sg.fillStyle = `rgb(${med(0)},${med(1)},${med(2)})`; sg.beginPath(); sg.arc(F.x, F.y, F.r + 5, 0, 7); sg.fill(); }
+function patchFace(s) { const F = s.cap || s.capsub ? { x: 1759, y: 909, r: 163 } : FACE(s.a); const R0 = F.r + 12, n = 96, R1 = F.r + 6;
+  // fill each wedge of the circle with the colour just outside it, so the patch continues the surroundings
+  const col = []; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = clamp(Math.round(F.x + Math.cos(a) * R0), 0, SW - 1), y = clamp(Math.round(F.y + Math.sin(a) * R0), 0, SH - 1); const d = sg.getImageData(x, y, 1, 1).data; col.push(`rgb(${d[0]},${d[1]},${d[2]})`); }
+  for (let i = 0; i < n; i++) { const a0 = (i - .6) / n * Math.PI * 2, a1 = (i + .6) / n * Math.PI * 2; sg.fillStyle = col[i]; sg.beginPath(); sg.moveTo(F.x, F.y); sg.arc(F.x, F.y, R1, a0, a1); sg.closePath(); sg.fill(); } }
 // zoom keyframes: zk = [[rawSecond, [x,y,w,h]], ...] in source fractions, eased between keys
 function zoomAt(s, srcT) { if (!s.zk) return s.z; const K = s.zk; if (srcT <= K[0][0]) return K[0][1]; if (srcT >= K[K.length - 1][0]) return K[K.length - 1][1];
   for (let i = 0; i < K.length - 1; i++) if (srcT < K[i + 1][0]) { const e = ease(clamp((srcT - K[i][0]) / (K[i + 1][0] - K[i][0]))); return K[i][1].map((v, j) => lerp(v, K[i + 1][1][j], e)); } }

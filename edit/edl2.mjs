@@ -29,7 +29,7 @@ export const SEG = {
  // reel: part of the clean capture (a,b in raw-recording time; capture starts at 1664)
  demoR:  {zk:ZK_DEMO, a:1667,b:1684,sp:1,  capsub:true, lab:'Drop the zip → the whole interface', z:APP},
  safe:   {zk:focus(1805,1850,[0.11,0.12,0.72,0.86],[0.2,0.14,0.56,0.6]), a:1805,b:1850,sp:3,  lab:'"Data stays in the browser, isn\'t it?"', z:CHAT},
- saved:  {a:1850,b:1866,sp:2,  lab:'No network calls · nothing saved', z:CHAT},
+ saved:  {a:1850,b:1859,sp:2,  lab:'No network calls · nothing saved', z:CHAT},
 };
 // blur boxes: [x,y,w,h, fromFrame, toFrame] in source fractions; SIDE (Claude sidebar) and TABS (browser tab titles) added for every Claude screen
 export const SIDE=[0,.07,.158,.93], TABS=[.0,0,.75,.036];
