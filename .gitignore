@@ -1,0 +1,12 @@
+src/
+work/
+edit/segs/
+studio/node_modules/
+studio/sb/
+*.mp4
+*.wav
+*.mp3
+voice/*.json
+!voice/place.json
+studio/render.log
+edit/cut.log

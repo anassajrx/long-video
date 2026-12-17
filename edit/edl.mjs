@@ -1,0 +1,31 @@
+// Cut list. src times in seconds of the raw recording. sp = speed. z = zoom rect [x,y,w,h] in source fractions (screen 1924x1080).
+// ch = chapter (title card shown when it changes), lab = label chip, hi = highlight box [x,y,w,h] fraction (optional)
+const FULL=[0,0,1,1], CHAT=[0.11,0.12,0.72,0.86], APP=[0,0,1,1];
+export const EDL = [
+ {a:17,  b:47,  sp:3,  ch:'1 · Empty repo',        lab:'New GitHub repo: sapvibecode', z:[0.05,0.05,0.8,0.8]},
+ {a:52,  b:72,  sp:2,  lab:'Open it in Claude Code', z:FULL},
+ {a:75,  b:168, sp:6,  ch:'2 · The idea',           lab:'Prompt 1 — brainstorm SAP CPI tools', z:[0.2,0.3,0.6,0.5]},
+ {a:207, b:229, sp:2,  lab:'Claude: the "Decomposer" + 6 more ideas', z:CHAT},
+ {a:229, b:235, sp:1,  lab:'Pick → iFlow Documenter', z:[0.17,0.45,0.48,0.35], hi:[0.2,0.5,0.4,0.06]},
+ {a:282, b:375, sp:8,  lab:'Prompt 2 — no AI: read the iFlow, draw it like CPI', z:[0.15,0.35,0.7,0.55]},
+ {a:395, b:420, sp:4,  lab:'Claude writes a research prompt for my CPI project', z:CHAT},
+ {a:420, b:440, sp:3,  lab:'5 sections: files · XML tree · layout · visuals · sample', z:CHAT},
+ {a:448, b:462, sp:2,  ch:'3 · Learn the format',   lab:'Claude.ai project with my real iFlows', z:FULL},
+ {a:498, b:520, sp:3,  lab:'Paste the prompt', z:CHAT},
+ {a:545, b:815, sp:60, lab:'Claude reads the real iFlow files', clock:true, z:[0.25,0.12,0.6,0.85]},
+ {a:815, b:835, sp:2,  lab:'Result: “SAP CPI iFlow file format guide”', z:CHAT},
+ {a:835, b:890, sp:4,  ch:'4 · Build',              lab:'Guide → Claude Code  +  “host it on Vercel”', z:CHAT},
+ {a:980, b:1335,sp:40, lab:'Claude Code writes parser.js · renderer.js · app.js', clock:true, z:[0.05,0.15,0.75,0.8]},
+ {a:1359,b:1373,sp:1,  lab:'First render — straight from the XML', z:[0.2,0.25,0.62,0.6]},
+ {a:1380,b:1484,sp:20, lab:'It tests itself in a browser and fixes a bug', clock:true, z:CHAT},
+ {a:1488,b:1545,sp:5,  ch:'5 · Ship',               lab:'“Yes, I want everything in main”', z:CHAT},
+ {a:1560,b:1600,sp:3,  lab:'Vercel → import sapvibecode', z:FULL},
+ {a:1624,b:1648,sp:2,  lab:'Deploying… → live in 3 seconds', z:FULL},
+ {a:1656,b:1692,sp:1.5,ch:'6 · Live demo',          lab:'sapvibecode.vercel.app — Load demo', z:APP},
+ {a:1716,b:1730,sp:1.5,lab:'Click a step → its Groovy script', z:APP},
+ {a:1730,b:1756,sp:1.5,lab:'Upload a real iFlow export', z:APP},
+ {a:1756,b:1800,sp:1.5,lab:'Time Recording iFlow: every step, script and route', z:APP},
+ {a:1805,b:1850,sp:3,  ch:'7 · Is my data safe?',   lab:'“Data stays in the browser, isn’t it?”', z:CHAT},
+ {a:1850,b:1866,sp:2,  lab:'No network calls · nothing saved', z:CHAT},
+ {a:1866,b:1886,sp:1,  lab:'Idea → production in under 30 min', z:APP},
+];
