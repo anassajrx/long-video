@@ -62,7 +62,7 @@ function textLines(px, py, pw, ph) {
 function pill(x, y, w, h) { const p = Math.max(5, h * .35); x -= p; y -= p * .7; w += p * 2; h += p * 1.4; x = Math.max(0, x); y = Math.max(0, y); w = Math.min(SW - x, w); h = Math.min(SH - y, h);
   const tw = Math.max(2, Math.round(w / 9)), th = Math.max(2, Math.round(h / 9)); tg.imageSmoothingEnabled = true; tg.clearRect(0, 0, 400, 400); tg.drawImage(src, x, y, w, h, 0, 0, tw, th);
   sg.save(); sg.beginPath(); sg.roundRect(x, y, w, h, Math.min(h / 2, 18)); sg.clip(); sg.imageSmoothingEnabled = true; sg.imageSmoothingQuality = 'high'; sg.drawImage(tiny, 0, 0, tw, th, x, y, w, h); sg.restore(); }
-function blurBoxes(it, fi0) { const s = it.s, L = []; const fi = fi0 * s.sp / (s.sp0 ?? s.sp); const F = FACE(s.a), fx0 = F.x - F.r - 6, fx1 = F.x + F.r + 6, fy0 = F.y - F.r - 6, fy1 = F.y + F.r + 6;
+function blurBoxes(it, fi0) { const s = it.s, L = []; const fi = fi0 * s.sp / (s.sp0 ?? s.sp); const F = FACE(s.a), fx0 = F.x - F.r - 40, fx1 = F.x + F.r + 40, fy0 = F.y - F.r - 40, fy1 = F.y + F.r + 40;
   if (!s.cap && !s.capsub) L.push(TABS); if (CLAUDE.has(it.id) || (it.id === 'repo' && fi >= 262)) L.push(SIDE);
   for (const b of s.blur ?? []) if (b.length < 6 || (fi >= b[4] && fi < b[5])) L.push(b);
   const P = []; for (const [x, y, w, h] of L) P.push(...textLines(Math.round(x * SW), Math.round(y * SH), Math.round(w * SW), Math.round(h * SH)));
@@ -128,7 +128,7 @@ function draw(g, t) {
   const p = .035 * ease(clamp(lt / it.d)); z = [z[0] + z[2] * p / 2, z[1] + z[3] * p / 2, z[2] * (1 - p), z[3] * (1 - p)];
   const ent = it.fromZ ? 1 : out(clamp(lt / .45));
   topBar(g, it.chap, s.cap || s.capsub ? null : srcT); windowFrame(g, z, ent, lerp(.94, 1, ent)); highlight(g, s.hi, z, (lt - .5) / .6);
-  if (s.clock) badge(g, `${s.sp}× timelapse  ·  ${Math.floor((s.b - s.a) / 60)}:${String(Math.round((s.b - s.a) % 60)).padStart(2, '0')} of waiting skipped`, lt / .3);
+  if (s.clock) badge(g, `${Math.round(s.sp)}× timelapse  ·  ${Math.floor((s.b - s.a) / 60)}:${String(Math.round((s.b - s.a) % 60)).padStart(2, '0')} of waiting skipped`, lt / .3);
   if (!ISREEL) faceBubble(g, t, z, face, lt); label(g, s.lab, lt / .35);
 }
 
